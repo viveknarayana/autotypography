@@ -14,7 +14,7 @@ const Preview = dynamic(() => import("@/components/Preview"), {
 });
 
 export default function Home() {
-  const [styleId, setStyleId] = useState<StyleId>("stack");
+  const [styleId, setStyleId] = useState<StyleId>("demo");
 
   return (
     <main className="flex min-h-screen flex-col bg-neutral-950 text-neutral-100">
@@ -22,10 +22,10 @@ export default function Home() {
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Kinetic</h1>
           <p className="text-sm text-neutral-400">
-            Four caption styles on the same voiceover timing.
+            Each word plays the move it names.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {STYLES.map((style) => (
             <button
               key={style.id}

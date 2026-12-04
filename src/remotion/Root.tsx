@@ -4,7 +4,7 @@ import { KineticVideo } from "./KineticVideo";
 import {
   FPS,
   HEIGHT,
-  SAMPLE_WORDS,
+  DEMO_WORDS,
   WIDTH,
   durationFromWords,
   toFrames,
@@ -15,11 +15,11 @@ export const RemotionRoot: React.FC = () => {
     <Composition
       id="KineticVideo"
       component={KineticVideo}
-      durationInFrames={toFrames(durationFromWords(SAMPLE_WORDS))}
+      durationInFrames={toFrames(durationFromWords(DEMO_WORDS))}
       fps={FPS}
       width={WIDTH}
       height={HEIGHT}
-      defaultProps={{ words: SAMPLE_WORDS, styleId: "stack" }}
+      defaultProps={{ words: DEMO_WORDS, styleId: "demo" }}
     />
   );
 };

@@ -4,18 +4,32 @@ export type Word = {
   end: number;
 };
 
-export type StyleId = "stack" | "hormozi" | "karaoke" | "slam";
+export type StyleId = "demo" | "stack" | "hormozi" | "karaoke" | "slam";
 
 export const STYLES: { id: StyleId; label: string }[] = [
+  { id: "demo", label: "Demo" },
   { id: "stack", label: "Stack" },
   { id: "hormozi", label: "Hormozi" },
   { id: "karaoke", label: "Karaoke" },
   { id: "slam", label: "Slam" },
 ];
 
-export const FPS = 30;
+export const FPS = 60;
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
+
+export const DEMO_WORDS: Word[] = [
+  { text: "pop", start: 0, end: 0.75 },
+  { text: "rise", start: 0.75, end: 1.5 },
+  { text: "slide", start: 1.5, end: 2.25 },
+  { text: "drop", start: 2.25, end: 3 },
+  { text: "spin", start: 3, end: 3.75 },
+  { text: "blur", start: 3.75, end: 4.5 },
+  { text: "wipe", start: 4.5, end: 5.25 },
+  { text: "stretch", start: 5.25, end: 6 },
+  { text: "wave", start: 6, end: 6.85 },
+  { text: "slam", start: 6.85, end: 7.8 },
+];
 
 export const SAMPLE_WORDS: Word[] = [
   { text: "words", start: 0, end: 0.55 },

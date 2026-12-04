@@ -3,6 +3,7 @@
 import { Player } from "@remotion/player";
 import { KineticVideo } from "@/remotion/KineticVideo";
 import {
+  DEMO_WORDS,
   FPS,
   HEIGHT,
   SAMPLE_WORDS,
@@ -13,11 +14,13 @@ import {
 } from "@/lib/types";
 
 export default function Preview({ styleId }: { styleId: StyleId }) {
+  const words = styleId === "demo" ? DEMO_WORDS : SAMPLE_WORDS;
   return (
     <Player
+      key={styleId}
       component={KineticVideo}
-      inputProps={{ words: SAMPLE_WORDS, styleId }}
-      durationInFrames={toFrames(durationFromWords(SAMPLE_WORDS))}
+      inputProps={{ words, styleId }}
+      durationInFrames={toFrames(durationFromWords(words))}
       fps={FPS}
       compositionWidth={WIDTH}
       compositionHeight={HEIGHT}
