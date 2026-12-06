@@ -4,15 +4,25 @@ export type Word = {
   end: number;
 };
 
-export type StyleId = "demo" | "stack" | "hormozi" | "karaoke" | "slam";
+export type MediaClip = {
+  src: string;
+  kind: "video" | "audio";
+  duration: number;
+};
+
+export type StyleId = "mix" | "demo" | "stack" | "pile" | "hormozi" | "karaoke" | "slam";
 
 export const STYLES: { id: StyleId; label: string }[] = [
+  { id: "mix", label: "Mix" },
   { id: "demo", label: "Demo" },
   { id: "stack", label: "Stack" },
+  { id: "pile", label: "Pile" },
   { id: "hormozi", label: "Hormozi" },
   { id: "karaoke", label: "Karaoke" },
   { id: "slam", label: "Slam" },
 ];
+
+export const MIX_STYLES: StyleId[] = ["pile", "slam", "hormozi", "karaoke", "stack"];
 
 export const FPS = 60;
 export const WIDTH = 1080;
@@ -31,19 +41,31 @@ export const DEMO_WORDS: Word[] = [
   { text: "slam", start: 6.85, end: 7.8 },
 ];
 
+// Timed like speech. "stop" is held longer than the words around it, so it
+// lands alone. Everything else stays in groups of at most three.
+export const PILE_WORDS: Word[] = [
+  { text: "but", start: 0.1, end: 0.42 },
+  { text: "you", start: 0.42, end: 0.78 },
+  { text: "never", start: 0.78, end: 1.22 },
+  { text: "come", start: 1.22, end: 1.58 },
+  { text: "back", start: 1.58, end: 1.96 },
+  { text: "to", start: 1.96, end: 2.16 },
+  { text: "them", start: 2.16, end: 2.75 },
+];
+
 export const SAMPLE_WORDS: Word[] = [
-  { text: "words", start: 0, end: 0.55 },
-  { text: "rise", start: 0.55, end: 1.05 },
-  { text: "into", start: 1.05, end: 1.5 },
-  { text: "place", start: 1.5, end: 2.1 },
-  { text: "then", start: 2.1, end: 2.5 },
-  { text: "slide", start: 2.5, end: 3.05 },
-  { text: "up", start: 3.05, end: 3.45 },
-  { text: "as", start: 3.45, end: 3.8 },
-  { text: "the", start: 3.8, end: 4.15 },
-  { text: "next", start: 4.15, end: 4.65 },
-  { text: "line", start: 4.65, end: 5.15 },
-  { text: "lands", start: 5.15, end: 5.9 },
+  { text: "you", start: 0, end: 0.22 },
+  { text: "can", start: 0.22, end: 0.4 },
+  { text: "say", start: 0.4, end: 0.62 },
+  { text: "three", start: 0.7, end: 0.98 },
+  { text: "words", start: 0.98, end: 1.28 },
+  { text: "then", start: 1.28, end: 1.48 },
+  { text: "stop", start: 1.62, end: 2.45 },
+  { text: "and", start: 2.6, end: 2.78 },
+  { text: "the", start: 2.78, end: 2.92 },
+  { text: "line", start: 2.92, end: 3.2 },
+  { text: "keeps", start: 3.2, end: 3.5 },
+  { text: "moving", start: 3.5, end: 3.9 },
 ];
 
 export function durationFromWords(words: Word[]): number {
