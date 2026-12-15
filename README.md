@@ -6,7 +6,7 @@
 
 **Drop in any video. Every spoken word gets timed, then animated.**
 
-Free, open source, runs on your machine. No watermark, no credits, no upload.
+Free & Open-Source
 
 </div>
 
