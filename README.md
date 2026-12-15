@@ -70,6 +70,7 @@ Timestamp any clip without opening the editor:
 npm run words -- path/to/clip.mp4            # writes path/to/clip.words.json
 npm run words -- clip.mov --model medium.en  # slower, more accurate words
 npm run words -- clip.mp4 --model small      # non-English speech
+npm run words -- clip.mp4 --hints "Remotion, Kai"  # spell names and jargon right
 ```
 
 Render without the editor. Media paths are relative to `public/`:

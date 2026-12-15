@@ -1,6 +1,6 @@
 """Time every spoken word in a video or audio file.
 
-    python scripts/transcribe.py <media> [--model small.en] [--language en] [--raw]
+    python scripts/transcribe.py <media> [--model small.en] [--language en] [--hints "Name, Jargon"] [--raw]
 
 Prints a JSON array of {text, start, end, conf}. Any format ffmpeg/PyAV can
 read works (mp4, mov, webm, mp3, wav...).
@@ -250,7 +250,7 @@ def clean(text: str) -> str:
     return re.sub(r"^[^\w'$%&]+|[^\w'%]+$", "", text.strip())
 
 
-def transcribe(path: str, model_name: str, language: str | None, raw: bool) -> list[dict]:
+def transcribe(path: str, model_name: str, language: str | None, raw: bool, hints: str | None = None) -> list[dict]:
     audio = load_audio(path)
     model = WhisperModel(model_name, device="cpu", compute_type="int8")
     segments, _info = model.transcribe(
@@ -261,6 +261,9 @@ def transcribe(path: str, model_name: str, language: str | None, raw: bool) -> l
         vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 200},
         condition_on_previous_text=False,
         beam_size=5,
+        # Names and jargon the model has never seen ("autotypography") come
+        # out mangled; hints bias decoding toward the right spelling.
+        hotwords=hints or None,
     )
     words: list[dict] = []
     for segment in segments:
@@ -290,11 +293,12 @@ def main() -> None:
     parser.add_argument("legacy_model", nargs="?", help=argparse.SUPPRESS)
     parser.add_argument("--model", default=None, help="whisper model (default small.en)")
     parser.add_argument("--language", default=None, help="force a language code, e.g. en")
+    parser.add_argument("--hints", default=None, help="names or jargon in the clip, comma separated")
     parser.add_argument("--raw", action="store_true", help="skip acoustic refinement")
     args = parser.parse_args()
     model = args.model or args.legacy_model or "small.en"
     language = args.language or ("en" if model.endswith(".en") else None)
-    json.dump(transcribe(args.media, model, language, args.raw), sys.stdout)
+    json.dump(transcribe(args.media, model, language, args.raw, args.hints), sys.stdout)
 
 
 if __name__ == "__main__":

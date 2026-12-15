@@ -54,6 +54,7 @@ export default function Home() {
   const [camera, setCamera] = useState(true);
   const [status, setStatus] = useState<string>("Sample clip, timed automatically. Drop any video to time its words.");
   const [busy, setBusy] = useState(false);
+  const [hints, setHints] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -113,6 +114,7 @@ export default function Home() {
     setStatus(`Transcribing ${file.name}…`);
     const body = new FormData();
     body.append("file", file);
+    if (hints.trim()) body.append("hints", hints.trim());
     try {
       const response = await fetch("/api/transcribe", { method: "POST", body });
       const data = (await response.json()) as {
@@ -300,6 +302,18 @@ export default function Home() {
         </div>
 
         <aside className="flex w-[400px] shrink-0 flex-col overflow-y-auto border-l border-white/[0.06] bg-[#0d0d0f]">
+          <Section title="Transcription">
+            <input
+              value={hints}
+              onChange={(event) => setHints(event.target.value)}
+              placeholder="Names or jargon in your clip, e.g. Remotion, Kai"
+              className="w-full rounded-lg bg-white/[0.04] px-3 py-2 text-xs outline-none ring-1 ring-white/[0.06] placeholder:text-neutral-600 focus:ring-white/20"
+            />
+            <p className="mt-1.5 text-[11px] text-neutral-600">
+              Used on your next upload, so unusual words come out spelled right.
+            </p>
+          </Section>
+
           <Section title="Style">
             <div className="grid grid-cols-2 gap-1.5">
               {STYLES.map((style) => (

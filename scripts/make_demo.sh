@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 # [[slnc ms]] adds a pause, [[rate n]] changes speed, so phrases vary in pace
 # and Mix gets punchy, slow and flowing phrases to work with.
 say -v "$voice" -r 175 -o "$tmp/voice.aiff" \
-  "This is kinetic type. [[slnc 450]]
+  "This is auto-typography. [[slnc 450]]
    Every word you say, [[slnc 120]] timed to the frame. [[slnc 500]]
    [[rate 120]] Some words whisper. [[slnc 450]] [[rate 175]]
    Some words [[slnc 140]] [[emph +]] hit. [[slnc 550]]
@@ -32,4 +32,4 @@ ffmpeg -v error -y \
   -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart \
   public/demo.mp4
 
-node scripts/words.mjs public/demo.mp4
+node scripts/words.mjs public/demo.mp4 --hints autotypography

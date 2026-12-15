@@ -59,11 +59,11 @@ function run(command: string, args: string[]): Promise<string> {
   });
 }
 
-function runTranscribe(mediaPath: string): Promise<Word[]> {
+function runTranscribe(mediaPath: string, hints: string): Promise<Word[]> {
   const script = path.join(process.cwd(), "scripts", "transcribe.py");
   const model = process.env.AUTOTYPOGRAPHY_MODEL ?? "small.en";
   return new Promise((resolve, reject) => {
-    const child = spawn(pythonBin(), [script, mediaPath, "--model", model], {
+    const child = spawn(pythonBin(), [script, mediaPath, "--model", model, ...(hints ? ["--hints", hints] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, PATH: `${path.dirname(ffmpegBin())}${path.delimiter}${process.env.PATH ?? ""}` },
     });
@@ -130,6 +130,7 @@ async function mediaDuration(filePath: string): Promise<number> {
 export async function POST(request: Request) {
   const form = await request.formData();
   const media = form.get("file") ?? form.get("audio");
+  const hints = String(form.get("hints") ?? "").replace(/[^\p{L}\p{N} ,'.-]/gu, "").slice(0, 300).trim();
   if (!(media instanceof File)) {
     return NextResponse.json({ error: "Choose a video or audio file." }, { status: 400 });
   }
@@ -142,7 +143,7 @@ export async function POST(request: Request) {
   const sourcePath = path.join(dir, `source${ext}`);
   try {
     await writeFile(sourcePath, Buffer.from(await media.arrayBuffer()));
-    const words = await runTranscribe(sourcePath);
+    const words = await runTranscribe(sourcePath, hints);
     if (words.length === 0) {
       return NextResponse.json({ error: "No words found in that video." }, { status: 422 });
     }
