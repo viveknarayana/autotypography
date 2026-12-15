@@ -2,7 +2,7 @@
 
 <img src="docs/hero.gif" width="270" alt="Kinetic typography generated from the demo clip" />
 
-# kinetic
+# autotypography
 
 **Drop in any video. Every spoken word gets timed, then animated.**
 
@@ -12,7 +12,7 @@ Free, open source, runs on your machine. No watermark, no credits, no upload.
 
 ---
 
-Kinetic turns speech into motion-designed type. It transcribes your clip,
+autotypography turns speech into motion-designed type. It transcribes your clip,
 times each word to the audio (to within about 40ms), works out which words
 carry the weight, and animates them in one of ten looks. Mix picks a
 different look for every phrase based on how it's spoken.
@@ -25,8 +25,8 @@ You need **Node 20+**, **Python 3.9+**, and **ffmpeg** (`brew install ffmpeg` on
 macOS, `sudo apt install ffmpeg` on Ubuntu, `winget install ffmpeg` on Windows).
 
 ```bash
-git clone https://github.com/viveknarayana/typographyproj.git kinetic
-cd kinetic
+git clone https://github.com/viveknarayana/autotypography.git
+cd autotypography
 npm install
 npm run setup      # Python env + speech model, one time (~500MB)
 npm run dev        # open http://localhost:3000
@@ -119,8 +119,8 @@ fix those in the editor.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `KINETIC_WHISPER_MODEL` | `small.en` | Any faster-whisper model: `base.en` (fast), `medium.en` (accurate), `small` (multilingual) |
-| `KINETIC_PYTHON` | `.venv/bin/python` | Python with faster-whisper installed |
+| `AUTOTYPOGRAPHY_MODEL` | `small.en` | Any faster-whisper model: `base.en` (fast), `medium.en` (accurate), `small` (multilingual) |
+| `AUTOTYPOGRAPHY_PYTHON` | `.venv/bin/python` | Python with faster-whisper installed |
 | `FFMPEG` | `ffmpeg` on PATH | Path to ffmpeg |
 
 ## Project layout
@@ -147,7 +147,7 @@ Adding a look means writing one component in `src/remotion/styles/` that takes
 - **Everything runs locally.** Uploads land in `public/uploads/` and renders in `public/exports/`; both are git-ignored.
 - **The sample clip** (`public/demo.mp4`) is a synthetic voice over a gradient. `scripts/make_demo.sh` rebuilds it (macOS).
 - **Output is vertical 1080×1920.** Other aspect ratios aren't supported yet.
-- **Licensing.** Kinetic is MIT. It's built on [Remotion](https://www.remotion.dev), which has its own [license](https://www.remotion.dev/docs/license): free for individuals, non-profits and companies of up to 3 people; larger companies need a Remotion company license.
+- **Licensing.** autotypography is MIT. It's built on [Remotion](https://www.remotion.dev), which has its own [license](https://www.remotion.dev/docs/license): free for individuals, non-profits and companies of up to 3 people; larger companies need a Remotion company license.
 
 ## License
 

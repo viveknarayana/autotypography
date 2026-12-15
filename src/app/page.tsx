@@ -232,7 +232,7 @@ export default function Home() {
       <header className="flex items-center justify-between border-b border-white/[0.06] px-5 py-3">
         <div className="flex items-baseline gap-3">
           <h1 className="text-[15px] font-semibold tracking-tight">
-            kinetic<span style={{ color: accent }}>.</span>
+            autotypography<span style={{ color: accent }}>.</span>
           </h1>
           <p className="hidden text-xs text-neutral-500 sm:block">Kinetic typography timed to any clip</p>
         </div>

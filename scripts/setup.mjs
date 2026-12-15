@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const venv = path.join(root, ".venv");
 const venvPython = path.join(venv, process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-const model = process.env.KINETIC_WHISPER_MODEL ?? "small.en";
+const model = process.env.AUTOTYPOGRAPHY_MODEL ?? "small.en";
 
 const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { stdio: "inherit", ...opts });
 const quiet = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" });

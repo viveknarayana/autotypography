@@ -15,10 +15,9 @@ const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"]);
 
 function pythonBin(): string {
   const candidates = [
-    process.env.KINETIC_PYTHON,
+    process.env.AUTOTYPOGRAPHY_PYTHON,
     path.join(process.cwd(), ".venv", "bin", "python"),
     path.join(process.cwd(), ".venv", "Scripts", "python.exe"),
-    path.join(os.homedir(), "Projects", "kinetic-venv", "bin", "python"),
     "python3",
   ].filter((value): value is string => Boolean(value));
   return (
@@ -62,7 +61,7 @@ function run(command: string, args: string[]): Promise<string> {
 
 function runTranscribe(mediaPath: string): Promise<Word[]> {
   const script = path.join(process.cwd(), "scripts", "transcribe.py");
-  const model = process.env.KINETIC_WHISPER_MODEL ?? "small.en";
+  const model = process.env.AUTOTYPOGRAPHY_MODEL ?? "small.en";
   return new Promise((resolve, reject) => {
     const child = spawn(pythonBin(), [script, mediaPath, "--model", model], {
       stdio: ["ignore", "pipe", "pipe"],
@@ -138,7 +137,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That file needs to be under 400MB." }, { status: 400 });
   }
 
-  const dir = await mkdtemp(path.join(os.tmpdir(), "kinetic-"));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "autotypography-"));
   const ext = path.extname(media.name).toLowerCase() || ".bin";
   const sourcePath = path.join(dir, `source${ext}`);
   try {

@@ -17,7 +17,7 @@ type Job = {
 
 // Jobs live as long as the dev server does; that's enough for a local tool.
 const jobs: Map<string, Job> =
-  ((globalThis as { __kineticJobs?: Map<string, Job> }).__kineticJobs ??= new Map());
+  ((globalThis as { __autotypographyJobs?: Map<string, Job> }).__autotypographyJobs ??= new Map());
 
 export async function POST(request: Request) {
   const props = (await request.json()) as { words?: unknown[]; mediaSrc?: string };
@@ -29,10 +29,10 @@ export async function POST(request: Request) {
   }
   const id = randomUUID().slice(0, 8);
   const root = process.cwd();
-  const propsPath = path.join(os.tmpdir(), `kinetic-props-${id}.json`);
+  const propsPath = path.join(os.tmpdir(), `autotypography-props-${id}.json`);
   await writeFile(propsPath, JSON.stringify(props));
   await mkdir(path.join(root, "public", "exports"), { recursive: true });
-  const outName = `kinetic-${id}.mp4`;
+  const outName = `autotypography-${id}.mp4`;
   const job: Job = { status: "rendering", progress: 0, log: "" };
   jobs.set(id, job);
 

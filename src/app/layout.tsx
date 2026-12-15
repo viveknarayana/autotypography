@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kinetic",
+  title: "autotypography",
   description: "Kinetic typography timed to any clip",
 };
 
