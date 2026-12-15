@@ -19,7 +19,7 @@ export const Slam: React.FC<{ words: Word[] }> = ({ words }) => {
   const local = time - word.start;
   const power = isPower(word);
   const s = springAt(local, fps, SPRING.hard);
-  const scale = mix(power ? 2.1 : 1.6, 1, s);
+  const scale = mix(power ? 1.8 : 1.5, 1, s);
   const blur = mix(16, 0, progress(local, 0.09));
   const jolt = power ? shake(local, 26, hash(word.text)) : { x: 0, y: 0, r: 0 };
   const size = fitSize(word.text, "display", 920, power ? 380 : 320);

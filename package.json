@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "words": "node scripts/words.mjs",
-    "studio": "remotion studio src/remotion/index.ts"
+    "studio": "remotion studio src/remotion/index.ts",
+    "bench:timing": "node scripts/py.mjs scripts/bench_timing.py"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.372",

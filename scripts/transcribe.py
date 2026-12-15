@@ -110,23 +110,69 @@ class Voice:
                 run_start = None
         return runs
 
-    def dip(self, lo: float, hi: float) -> tuple[float, float] | None:
-        """Deepest point in [lo, hi] and how far it falls below its shoulders."""
+    def dip(self, lo: float, hi: float, near: float) -> tuple[float, float] | None:
+        """Best energy valley in [lo, hi]: deep, and close to `near`.
+
+        Multi-syllable words have valleys of their own (be|cause), so the
+        deepest point is not always the word boundary. Each local minimum is
+        scored by how far it falls below its shoulders, minus a penalty for
+        straying from where the recognizer put the boundary.
+        """
         a, b = self.index(lo), self.index(hi)
         if b - a < 2:
             return None
-        segment = self.db[a : b + 1]
-        k = int(np.argmin(segment))
-        left = float(np.max(self.db[max(0, a - 6) : a + k + 1]))
-        right = float(np.max(self.db[a + k : min(len(self.db), b + 7)]))
-        depth = min(left, right) - float(segment[k])
-        return (a + k) * HOP, depth
+        best: tuple[float, float] | None = None
+        best_score = -1e9
+        for i in range(a, b + 1):
+            here = self.db[i]
+            if i > 0 and self.db[i - 1] < here:
+                continue
+            if i + 1 < len(self.db) and self.db[i + 1] < here:
+                continue
+            left = float(np.max(self.db[max(0, i - 8) : i + 1]))
+            right = float(np.max(self.db[i : min(len(self.db), i + 9)]))
+            depth = min(left, right) - float(here)
+            score = depth - 80.0 * abs(i * HOP - near)
+            if score > best_score:
+                best_score = score
+                best = (i * HOP, depth)
+        return best
+
+
+def calibrate(words: list[dict], voice: Voice) -> float:
+    """Whisper's timing bias for this clip, in seconds.
+
+    After a real pause the true start of the next word is unambiguous: it is
+    where the silence ends. Comparing those starts with whisper's tells how
+    early or late it runs on this recording (it varies with the voice, the
+    mix, and the model), and the median shift applies to every word.
+    """
+    offsets = []
+    for i, word in enumerate(words):
+        prev_end = words[i - 1]["end"] if i > 0 else 0.0
+        gaps = [
+            g
+            for g in voice.silences(max(0.0, word["start"] - 0.35), word["start"] + 0.35, min_len=0.09)
+            if g[0] >= prev_end - 0.3 and g[1] < word["end"] + 0.25
+        ]
+        if not gaps:
+            continue
+        gap = min(gaps, key=lambda g: abs(g[1] - word["start"]))
+        if voice.voiced(gap[1] + 0.03):
+            offsets.append(gap[1] - word["start"])
+    if len(offsets) < 3:
+        return 0.0
+    return float(np.clip(np.median(offsets), -0.1, 0.3))
 
 
 def refine(words: list[dict], voice: Voice) -> list[dict]:
     if not words:
         return words
+    bias = calibrate(words, voice)
     out = [dict(w) for w in words]
+    for word in out:
+        word["start"] = max(0.0, word["start"] + bias)
+        word["end"] = min(voice.duration, max(word["start"] + MIN_WORD, word["end"] + bias))
 
     # 1. Boundaries between neighbours.
     for i in range(len(out) - 1):
@@ -136,19 +182,31 @@ def refine(words: list[dict], voice: Voice) -> list[dict]:
         if hi <= lo:
             continue
         gaps = voice.silences(lo, hi)
+        middle = (cur["end"] + nxt["start"]) / 2
+        # A silence can also be a stop consonant inside a word (fas-t-est);
+        # only accept one that leaves both words at least half their length.
+        gaps = [
+            g
+            for g in gaps
+            if g[0] - cur["start"] >= 0.5 * (cur["end"] - cur["start"])
+            and nxt["end"] - g[1] >= 0.5 * (nxt["end"] - nxt["start"])
+        ]
         if gaps:
             # The silence closest to whisper's boundary is the real pause.
-            middle = (cur["end"] + nxt["start"]) / 2
             gap = min(gaps, key=lambda g: abs((g[0] + g[1]) / 2 - middle))
             cur["end"] = max(cur["start"] + MIN_WORD, gap[0])
             nxt["start"] = min(nxt["end"] - MIN_WORD, gap[1])
             continue
         if nxt["start"] - cur["end"] > 0.15:
             continue  # whisper saw a pause the envelope can't confirm; leave it
-        found = voice.dip(lo, hi)
+        boundary = (cur["end"] + nxt["start"]) / 2
+        found = voice.dip(max(lo, boundary - 0.09), min(hi, boundary + 0.09), boundary)
         if found and found[1] >= 6.0:
-            cur["end"] = found[0]
-            nxt["start"] = found[0]
+            t = found[0]
+            # Never let a snap eat more than half of either word.
+            if t - cur["start"] >= 0.5 * (cur["end"] - cur["start"]) and nxt["end"] - t >= 0.5 * (nxt["end"] - nxt["start"]):
+                cur["end"] = t
+                nxt["start"] = t
 
     # 2. Starts and ends that sit in silence move to the voice.
     for i, word in enumerate(out):
