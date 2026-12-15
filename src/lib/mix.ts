@@ -1,3 +1,4 @@
+import { isFiller } from "@/lib/captions";
 import type { StyleId, Word } from "@/lib/types";
 
 export type MixPhrase = { words: Word[]; start: number; end: number; styleId: StyleId };
@@ -13,34 +14,54 @@ const FLOWING: StyleId[] = ["pile", "karaoke", "hormozi", "bounce", "stack", "gl
  * calm looks, and everything else rotates through the caption looks. The same
  * look never runs twice in a row.
  */
-// Phrases for the mix: a breath ends one, and so does running long, so fast
-// talkers with no real pauses still get a change of look every few words.
-export function mixSpans(words: Word[]): { words: Word[]; start: number; end: number }[] {
-  const spans: { words: Word[]; start: number; end: number }[] = [];
+type Span = { words: Word[]; start: number; end: number };
+
+function span(words: Word[]): Span {
+  return { words, start: words[0].start, end: words[words.length - 1].end };
+}
+
+const MAX_WORDS = 6;
+const MAX_SECONDS = 2.4;
+
+// A phrase that runs long is cut where the speaker leans on a comma: the
+// widest gap inside it, favoring cuts near the middle so neither half is a
+// lone word.
+function splitLong(words: Word[]): Span[] {
+  const length = words[words.length - 1].end - words[0].start;
+  if (words.length <= MAX_WORDS && length <= MAX_SECONDS) return [span(words)];
+  let best = -1;
+  let bestScore = -Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const gap = words[i].start - words[i - 1].end;
+    const balance = Math.min(i, words.length - i) / words.length; // 0..0.5
+    // Cutting just before a small word ("…the beat | in your voice") reads
+    // like natural phrasing; cutting after one ("…for the | beat") doesn't.
+    const grammar = (isFiller(words[i].text) ? 0.6 : 0) - (isFiller(words[i - 1].text) ? 0.6 : 0);
+    const score = gap * 10 + balance * 2 + grammar - (Math.min(i, words.length - i) < 2 ? 3 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  }
+  return [...splitLong(words.slice(0, best)), ...splitLong(words.slice(best))];
+}
+
+// Phrases for the mix: a breath ends one, and a phrase that runs long is
+// split at its most natural pause, so fast talkers with no real pauses still
+// get a change of look every few words.
+export function mixSpans(words: Word[]): Span[] {
+  const breaths: Word[][] = [];
   let current: Word[] = [];
-  const flush = () => {
-    if (current.length === 0) return;
-    spans.push({ words: current, start: current[0].start, end: current[current.length - 1].end });
-    current = [];
-  };
   for (const word of words) {
-    if (current.length > 0) {
-      const last = current[current.length - 1];
-      const gap = word.start - last.end;
-      const length = last.end - current[0].start;
-      if (
-        (gap >= 0.18 && current.length >= 2) ||
-        gap >= 0.45 ||
-        current.length >= 7 ||
-        (length >= 2.2 && gap >= 0.06)
-      ) {
-        flush();
-      }
+    const last = current[current.length - 1];
+    if (last && (word.start - last.end >= 0.45 || (word.start - last.end >= 0.18 && current.length >= 2))) {
+      breaths.push(current);
+      current = [];
     }
     current.push(word);
   }
-  flush();
-  return spans;
+  if (current.length) breaths.push(current);
+  return breaths.flatMap(splitLong);
 }
 
 export function mixPlan(words: Word[]): MixPhrase[] {

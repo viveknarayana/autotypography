@@ -27,7 +27,7 @@ export const Editorial: React.FC<{ words: Word[] }> = ({ words }) => {
             ? {
                 fontFamily: FONT.serif,
                 fontStyle: "italic",
-                fontSize: fitSize(word.text, "serif", 900, 250),
+                fontSize: fitSize(word.text, "serif", 900, caption.solo ? 320 : 250),
                 lineHeight: 0.9,
                 letterSpacing: "-0.02em",
                 color: accent,
@@ -44,7 +44,7 @@ export const Editorial: React.FC<{ words: Word[] }> = ({ words }) => {
               : {
                   fontFamily: FONT.sans,
                   fontWeight: 900,
-                  fontSize: fitSize(word.text, "sans", 900, 190),
+                  fontSize: fitSize(word.text, "sans", 900, caption.solo ? 300 : 190),
                   lineHeight: 0.98,
                   letterSpacing: "-0.055em",
                   color: "#ffffff",

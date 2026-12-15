@@ -11,6 +11,10 @@ npm run dev            # editor at http://localhost:3000
 npm run studio         # Remotion Studio, for frame-by-frame work
 ```
 
+The editor opens on a sample clip, `public/demo.mp4`. Videos aren't committed,
+so on a fresh clone build it with `scripts/make_demo.sh` (macOS: it voices the
+script with `say` over a drifting gradient and times the words).
+
 Transcription needs Python with `faster-whisper` and `numpy`, plus `ffmpeg`.
 The scripts look for Python in `$KINETIC_PYTHON`, then `./.venv`, then
 `~/Projects/kinetic-venv`. To set one up:

@@ -52,7 +52,7 @@ export default function Home() {
   const [placement, setPlacement] = useState<Placement>("center");
   const [lead, setLead] = useState(0.03);
   const [camera, setCamera] = useState(true);
-  const [status, setStatus] = useState<string>("Sample clip. Drop any video to time its words.");
+  const [status, setStatus] = useState<string>("Sample clip, timed automatically. Drop any video to time its words.");
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [dragging, setDragging] = useState(false);
