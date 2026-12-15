@@ -14,6 +14,7 @@ export function findPython() {
     [
       process.env.KINETIC_PYTHON,
       path.join(root, ".venv", "bin", "python"),
+      path.join(root, ".venv", "Scripts", "python.exe"),
       path.join(os.homedir(), "Projects", "kinetic-venv", "bin", "python"),
     ].find((candidate) => candidate && existsSync(candidate)) ?? "python3"
   );
@@ -23,7 +24,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [script, ...rest] = process.argv.slice(2);
   const result = spawnSync(findPython(), [path.join(root, script), ...rest], {
     stdio: "inherit",
-    env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` },
+    env: { ...process.env, PATH: `/opt/homebrew/bin${path.delimiter}${process.env.PATH ?? ""}` },
   });
   process.exit(result.status ?? 1);
 }

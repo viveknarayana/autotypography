@@ -19,7 +19,7 @@ const started = Date.now();
 const result = spawnSync(python, [path.join(root, "scripts", "transcribe.py"), path.resolve(media), ...rest], {
   encoding: "utf8",
   maxBuffer: 64 * 1024 * 1024,
-  env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH ?? ""}` },
+  env: { ...process.env, PATH: `/opt/homebrew/bin${path.delimiter}${process.env.PATH ?? ""}` },
 });
 if (result.status !== 0) {
   console.error(result.stderr.split("\n").filter((line) => !line.includes("[ctranslate2]")).join("\n"));

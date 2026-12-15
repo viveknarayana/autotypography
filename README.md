@@ -1,103 +1,154 @@
+<div align="center">
+
+<img src="docs/hero.gif" width="270" alt="Kinetic typography generated from the demo clip" />
+
 # kinetic
 
-Kinetic typography timed to any clip. Drop in a video, every spoken word gets a
-timestamp, and Remotion animates the words in one of ten looks.
+**Drop in any video. Every spoken word gets timed, then animated.**
 
-## Run it
+Free, open source, runs on your machine. No watermark, no credits, no upload.
+
+</div>
+
+---
+
+Kinetic turns speech into motion-designed type. It transcribes your clip,
+times each word to the audio (to within about 40ms), works out which words
+carry the weight, and animates them in one of ten looks. Mix picks a
+different look for every phrase based on how it's spoken.
+
+<p align="center"><img src="docs/looks.png" alt="The nine looks: Pile, Punch, Highlight, Editorial, Slam, Reveal, Cinematic, Glitch, Bounce" /></p>
+
+## Quick start
+
+You need **Node 20+**, **Python 3.9+**, and **ffmpeg** (`brew install ffmpeg` on
+macOS, `sudo apt install ffmpeg` on Ubuntu, `winget install ffmpeg` on Windows).
 
 ```bash
+git clone https://github.com/viveknarayana/typographyproj.git kinetic
+cd kinetic
 npm install
-npm run dev            # editor at http://localhost:3000
-npm run studio         # Remotion Studio, for frame-by-frame work
+npm run setup      # Python env + speech model, one time (~500MB)
+npm run dev        # open http://localhost:3000
 ```
 
-The editor opens on a sample clip, `public/demo.mp4`. Videos aren't committed,
-so on a fresh clone build it with `scripts/make_demo.sh` (macOS: it voices the
-script with `say` over a drifting gradient and times the words).
+The editor opens on a sample clip. Drag your own video onto the page, wait a few
+seconds while it's transcribed, then pick a look and hit **Render MP4**.
 
-Transcription needs Python with `faster-whisper` and `numpy`, plus `ffmpeg`.
-The scripts look for Python in `$KINETIC_PYTHON`, then `./.venv`, then
-`~/Projects/kinetic-venv`. To set one up:
+<p align="center"><img src="docs/editor.png" alt="The editor: preview, mix plan, and word timings" /></p>
 
-```bash
-python3 -m venv .venv && .venv/bin/pip install faster-whisper numpy
-```
+## What it does
 
-## Timestamp any clip
+- **Times every word.** Speech recognition, then a pass that snaps each word to the real audio. See [timing](#how-the-timing-works).
+- **Finds the words that matter.** Words the speaker holds, lands on before a pause, or that are long or numeric become *power words*: about one in seven. They get the accent color, and the camera punches in on them.
+- **Ten looks**, plus **Mix**, which gives impact moves to short punchy phrases, calm looks to slow ones, and caption looks to everything else.
+- **Lets you fix anything.** Click a word to jump to it and fix its text or nudge its timing. Words the recognizer wasn't sure about are underlined.
+- **Renders real video**: 1080×1920 at 60fps with the original audio.
+- **Has knobs that matter**: accent color, center or lower third (to keep a face clear), a sync offset, and the camera punch on or off.
 
-In the editor, drop a video on the page. From the terminal:
+### The looks
 
-```bash
-npm run words -- path/to/clip.mp4           # writes path/to/clip.words.json
-npm run words -- clip.mov --model medium.en # slower, more accurate words
-```
-
-How the timing works (`scripts/transcribe.py`):
-
-1. **faster-whisper** (`small.en` by default) transcribes with word timestamps.
-2. **Calibrate.** Whisper runs early or late by a different amount on every
-   recording. After a real pause the true start of a word is unambiguous (the
-   silence ends), so the median offset at those pauses shifts every word.
-3. **Snap.** Each boundary moves to what the audio does: a silence splits two
-   words cleanly; in fast speech the nearest energy dip marks the boundary (a
-   dip inside a word like be|cause loses to one near whisper's guess); starts
-   and ends that sit in silence are trimmed back to the voice, and words still
-   being spoken when whisper ends them are held.
-
-`--raw` skips steps 2 and 3. `npm run bench:timing` measures accuracy against
-synthetic speech with exactly known boundaries:
-
-```
-whisper  start 133ms (p90 198)  end 92ms (p90 158)
-refined  start  41ms (p90 167)  end 45ms (p90 157)
-```
-
-Fix a word in the editor: click it to jump there, then edit its text or nudge
-its start and end. Words the recognizer was unsure about have a wavy underline.
-Export and Import move a words JSON in and out (the same format as `npm run words`).
-
-## Looks
-
-| Style | What it does |
+| Look | What it does |
 | --- | --- |
-| Mix | Picks a look per phrase: impact moves for 1–2 words, calm looks for slow phrases, caption looks otherwise |
-| Pile | Condensed caps stack up line by line; small words tuck in as italic serif |
-| Punch | Heavy outlined caps pop on with a bounce; the active word lights up |
-| Highlight | A box glides from word to word as each is said |
-| Editorial | Words rise out of a mask; the power word turns into an italic serif |
-| Slam | One word at a time, with motion blur; power words shake the frame |
-| Reveal | A bar of color wipes each word on |
-| Cinematic | Tracked capitals breathe in out of blur, with a big serif accent |
-| Glitch | Letters decode out of noise with an RGB split |
-| Bounce | Every letter drops in on its own spring |
+| **Mix** | A look per phrase, chosen from how the phrase is spoken |
+| **Pile** | Condensed caps stack up line by line; small words tuck in as italic serif |
+| **Punch** | Heavy outlined caps pop on with a bounce; the active word lights up |
+| **Highlight** | A box glides from word to word as each is said |
+| **Editorial** | Words rise out of a mask; the power word turns into an italic serif |
+| **Slam** | One word at a time, with motion blur; power words shake the frame |
+| **Reveal** | A bar of color wipes each word on |
+| **Cinematic** | Tracked capitals breathe in out of blur, with a big serif accent |
+| **Glitch** | Letters decode out of noise with an RGB split |
+| **Bounce** | Every letter drops in on its own spring |
+| **Demo** | A reel of all sixteen word-level moves |
 
-**Power words** are picked automatically (`src/lib/captions.ts`): words the
-speaker holds, lands on before a pause, or that are long or numeric. About one
-in seven qualifies. They get the accent color, and the camera punches in on them.
+## From the command line
 
-Accent, lower-third placement, sync offset (how far the type runs ahead of the
-audio) and the camera punch are all in the editor's Look panel.
+Timestamp any clip without opening the editor:
 
-## Render
+```bash
+npm run words -- path/to/clip.mp4            # writes path/to/clip.words.json
+npm run words -- clip.mov --model medium.en  # slower, more accurate words
+npm run words -- clip.mp4 --model small      # non-English speech
+```
 
-**Render MP4** in the editor writes to `public/exports/`. From the CLI, any
-props file works, and the length follows the words and media:
+Render without the editor. Media paths are relative to `public/`:
 
 ```bash
 npx remotion render src/remotion/index.ts KineticVideo out.mp4 --props=props.json
 ```
 
-where `props.json` is `{ "words": [...], "styleId": "mix", "mediaSrc": "/uploads/clip.mp4", "mediaKind": "video", "mediaDuration": 12.3 }`
-(media paths are relative to `public/`).
+```json
+{
+  "words": [{ "text": "hello", "start": 0.3, "end": 0.62 }],
+  "styleId": "mix",
+  "mediaSrc": "/uploads/clip.mp4",
+  "mediaKind": "video",
+  "mediaDuration": 12.3,
+  "accent": "#FFD60A",
+  "placement": "lower"
+}
+```
 
-`scripts/sheet.sh props.json out` renders a quarter-size preview and a contact
-sheet of frames, which is the quickest way to judge motion.
+`npm run studio` opens Remotion Studio for frame-by-frame work.
 
-## Layout
+## How the timing works
 
-- `src/remotion/motion.ts`: easing, springs, shake, noise
-- `src/remotion/effects.tsx`: word-level effects (decode, RGB split, bounce letters, wipe, mask, track, flip)
-- `src/remotion/styles/`: one file per look
-- `src/remotion/theme.tsx`: accent, placement, sync offset, the shared stage
-- `src/remotion/KineticVideo.tsx`: backdrop, camera, grain, style switching
-- `src/lib/mix.ts`: how Mix splits phrases and picks looks
+Speech recognizers place words loosely. Whisper's word timestamps drift by
+100–250ms, which is enough for type to feel late or early. `scripts/transcribe.py`
+fixes that in three steps:
+
+1. **Transcribe** with [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`small.en` by default).
+2. **Calibrate.** How early or late whisper runs differs from one recording to the next. After a real pause, a word's true start is unambiguous (the silence ends), so the median offset at those pauses shifts every word.
+3. **Snap.** A silence splits two words cleanly. In fast speech, the nearest dip in loudness marks the boundary. Dips inside a word, like *be|cause*, lose to one near whisper's guess. Starts and ends that land in silence are trimmed back to the voice.
+
+`npm run bench:timing` checks this against synthetic speech where every
+boundary is known exactly:
+
+```
+              mean start error    mean end error
+whisper       133ms               92ms
+refined        41ms               45ms
+```
+
+On a second voice, start error drops from 176ms to 40ms. Words that run into
+each other with no pause are still the hardest case (about 10% stay 150ms+ off);
+fix those in the editor.
+
+## Configuration
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `KINETIC_WHISPER_MODEL` | `small.en` | Any faster-whisper model: `base.en` (fast), `medium.en` (accurate), `small` (multilingual) |
+| `KINETIC_PYTHON` | `.venv/bin/python` | Python with faster-whisper installed |
+| `FFMPEG` | `ffmpeg` on PATH | Path to ffmpeg |
+
+## Project layout
+
+```
+scripts/transcribe.py        speech → word timings, with calibration and snapping
+scripts/bench_timing.py      timing accuracy against ground truth
+src/lib/captions.ts          line grouping and power-word picking
+src/lib/mix.ts               how Mix splits phrases and picks looks
+src/remotion/motion.ts       easing, springs, shake, noise
+src/remotion/effects.tsx     word-level effects: decode, RGB split, bounce, wipe, mask, track, flip
+src/remotion/styles/         one file per look
+src/remotion/KineticVideo.tsx  backdrop, camera, grain, look switching
+src/app/                     the editor and its transcribe/render API
+```
+
+Adding a look means writing one component in `src/remotion/styles/` that takes
+`words` and reads the clock with `useClock()`, then registering it in
+`KineticVideo.tsx` and `src/lib/types.ts`.
+
+## Notes
+
+- **Tested on macOS (Apple Silicon).** Linux should work the same way; Windows paths are handled but untested.
+- **Everything runs locally.** Uploads land in `public/uploads/` and renders in `public/exports/`; both are git-ignored.
+- **The sample clip** (`public/demo.mp4`) is a synthetic voice over a gradient. `scripts/make_demo.sh` rebuilds it (macOS).
+- **Output is vertical 1080×1920.** Other aspect ratios aren't supported yet.
+- **Licensing.** Kinetic is MIT. It's built on [Remotion](https://www.remotion.dev), which has its own [license](https://www.remotion.dev/docs/license): free for individuals, non-profits and companies of up to 3 people; larger companies need a Remotion company license.
+
+## License
+
+[MIT](LICENSE)

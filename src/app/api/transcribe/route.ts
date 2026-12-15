@@ -17,6 +17,7 @@ function pythonBin(): string {
   const candidates = [
     process.env.KINETIC_PYTHON,
     path.join(process.cwd(), ".venv", "bin", "python"),
+    path.join(process.cwd(), ".venv", "Scripts", "python.exe"),
     path.join(os.homedir(), "Projects", "kinetic-venv", "bin", "python"),
     "python3",
   ].filter((value): value is string => Boolean(value));
@@ -65,7 +66,7 @@ function runTranscribe(mediaPath: string): Promise<Word[]> {
   return new Promise((resolve, reject) => {
     const child = spawn(pythonBin(), [script, mediaPath, "--model", model], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, PATH: `${path.dirname(ffmpegBin())}:${process.env.PATH ?? ""}` },
+      env: { ...process.env, PATH: `${path.dirname(ffmpegBin())}${path.delimiter}${process.env.PATH ?? ""}` },
     });
     let out = "";
     let err = "";

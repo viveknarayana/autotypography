@@ -11,3 +11,4 @@ public/exports
 out
 tsconfig.tsbuildinfo
 *.words.json
+!public/demo.mp4
