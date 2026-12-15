@@ -270,42 +270,40 @@ const Karaoke: React.FC<{ words: Word[] }> = ({ words }) => {
           textAlign: "center",
         }}
       >
-        {phrase?.words.map((word, i) => {
-          const local = frame - Math.floor(word.start * fps);
+        {phrase?.words.map((word) => {
           const spoken = time >= word.start && time < word.end;
           const past = time >= word.end;
-          const wipe = Math.min(1, Math.max(0.08, beatProgress(local, fps)));
+          const span = Math.max(0.12, word.end - word.start);
+          const wipe = spoken ? Math.min(1, (time - word.start) / span) : past ? 1 : 0;
           const color =
             spoken || past
               ? isPowerWord(power, word)
                 ? POWER
                 : "#ffffff"
-              : "rgba(255,255,255,0.35)";
-          const weight = emphasisOf(word.text);
+              : "rgba(255,255,255,0.4)";
           return (
             <span
-              key={`${word.text}-${i}`}
+              key={`${word.text}-${word.start}`}
               style={{
                 position: "relative",
                 display: "inline-block",
-                fontSize: (phrase?.solo ? 140 : 68) * weight,
-                lineHeight: 1.15,
+                fontSize: phrase?.solo ? 148 : 96,
+                lineHeight: 1.05,
                 letterSpacing: "-0.03em",
                 color,
-                transform: spoken ? `scale(${beatScale(local, fps)})` : undefined,
               }}
             >
-              {spoken ? (
+              {wipe > 0 ? (
                 <span
                   style={{
                     position: "absolute",
-                    left: -6,
-                    right: -6,
-                    bottom: "6%",
-                    height: "18%",
+                    left: 0,
+                    right: 0,
+                    bottom: "8%",
+                    height: "14%",
                     background: "#f5d90a",
                     borderRadius: 4,
-                    transform: `scaleX(${Math.max(wipe, 0.08)})`,
+                    transform: `scaleX(${wipe})`,
                     transformOrigin: "left center",
                   }}
                 />
@@ -327,11 +325,13 @@ const Slam: React.FC<{ words: Word[] }> = ({ words }) => {
   const word = index >= 0 ? words[index] : words[0];
   const power = powerWordKeys(words);
   if (!word) return <AbsoluteFill style={{ backgroundColor: plate }} />;
-  const local = frame - Math.floor(word.start * fps);
-  const motion = beatProgress(local, fps);
-  const weight = emphasisOf(word.text);
-  const scale = beatScale(local, fps) * (weight > 1 ? 1.08 : 0.94);
-  const rise = interpolate(Math.min(motion, 1), [0, 1], [64, 0]);
+  const local = Math.max(0, frame - Math.floor(word.start * fps));
+  const arrive = interpolate(local, [0, fps * 0.28], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: (t) => 1 - (1 - t) ** 3,
+  });
+  const rise = interpolate(arrive, [0, 1], [48, 0]);
 
   return (
     <AbsoluteFill
@@ -345,8 +345,8 @@ const Slam: React.FC<{ words: Word[] }> = ({ words }) => {
     >
       <div
         style={{
-          transform: `translateY(${rise}px) scale(${scale})`,
-          fontSize: 132 * weight,
+          transform: `translateY(${rise}px)`,
+          fontSize: 156,
           lineHeight: 0.9,
           letterSpacing: "-0.05em",
           color: isPowerWord(power, word) ? POWER : "#ffffff",
