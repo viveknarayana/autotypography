@@ -8,14 +8,15 @@ import { NextResponse } from "next/server";
 import type { Word } from "@/lib/types";
 
 export const runtime = "nodejs";
-export const maxDuration = 180;
+export const maxDuration = 600;
 
-const MAX_BYTES = 80 * 1024 * 1024;
+const MAX_BYTES = 400 * 1024 * 1024;
 const VIDEO_EXT = new Set([".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi"]);
 
 function pythonBin(): string {
   const candidates = [
     process.env.KINETIC_PYTHON,
+    path.join(process.cwd(), ".venv", "bin", "python"),
     path.join(os.homedir(), "Projects", "kinetic-venv", "bin", "python"),
     "python3",
   ].filter((value): value is string => Boolean(value));
@@ -58,19 +59,20 @@ function run(command: string, args: string[]): Promise<string> {
   });
 }
 
-function runTranscribe(audioPath: string): Promise<Word[]> {
+function runTranscribe(mediaPath: string): Promise<Word[]> {
   const script = path.join(process.cwd(), "scripts", "transcribe.py");
-  const model = process.env.KINETIC_WHISPER_MODEL ?? "base.en";
+  const model = process.env.KINETIC_WHISPER_MODEL ?? "small.en";
   return new Promise((resolve, reject) => {
-    const child = spawn(pythonBin(), [script, audioPath, model], {
+    const child = spawn(pythonBin(), [script, mediaPath, "--model", model], {
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, PATH: `${path.dirname(ffmpegBin())}:${process.env.PATH ?? ""}` },
     });
     let out = "";
     let err = "";
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
       reject(new Error("Transcription took too long."));
-    }, 180_000);
+    }, 600_000);
     child.stdout.on("data", (chunk: Buffer) => {
       out += chunk.toString();
     });
@@ -132,29 +134,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Choose a video or audio file." }, { status: 400 });
   }
   if (media.size === 0 || media.size > MAX_BYTES) {
-    return NextResponse.json({ error: "That file needs to be under 80MB." }, { status: 400 });
+    return NextResponse.json({ error: "That file needs to be under 400MB." }, { status: 400 });
   }
 
   const dir = await mkdtemp(path.join(os.tmpdir(), "kinetic-"));
   const ext = path.extname(media.name).toLowerCase() || ".bin";
   const sourcePath = path.join(dir, `source${ext}`);
-  const wavPath = path.join(dir, "speech.wav");
   try {
     await writeFile(sourcePath, Buffer.from(await media.arrayBuffer()));
-    await run(ffmpegBin(), [
-      "-y",
-      "-i",
-      sourcePath,
-      "-vn",
-      "-acodec",
-      "pcm_s16le",
-      "-ar",
-      "16000",
-      "-ac",
-      "1",
-      wavPath,
-    ]);
-    const words = await runTranscribe(wavPath);
+    const words = await runTranscribe(sourcePath);
     if (words.length === 0) {
       return NextResponse.json({ error: "No words found in that video." }, { status: 422 });
     }

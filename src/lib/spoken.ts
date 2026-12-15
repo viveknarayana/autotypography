@@ -1,26 +1,27 @@
 import type { MediaClip, Word } from "@/lib/types";
 
-// Word timings from public/spoken.mp4, read by faster-whisper.
+// Word timings from public/spoken.mp4: faster-whisper small.en, then snapped
+// to the audio by scripts/transcribe.py. Regenerate with npm run words.
 export const SPOKEN_WORDS: Word[] = [
-  { text: "but", start: 0, end: 0.1 },
-  { text: "you", start: 0.1, end: 0.24 },
-  { text: "never", start: 0.24, end: 0.42 },
-  { text: "come", start: 0.42, end: 0.76 },
-  { text: "back", start: 0.76, end: 0.96 },
-  { text: "to", start: 0.96, end: 1.14 },
-  { text: "them", start: 1.14, end: 1.3 },
-  { text: "you", start: 1.3, end: 1.42 },
-  { text: "can", start: 1.42, end: 1.6 },
-  { text: "say", start: 1.6, end: 1.84 },
-  { text: "3", start: 1.84, end: 2.08 },
-  { text: "words", start: 2.08, end: 2.42 },
-  { text: "then", start: 2.76, end: 2.96 },
-  { text: "stop", start: 2.96, end: 3.34 },
-  { text: "and", start: 3.66, end: 3.8 },
-  { text: "the", start: 3.8, end: 3.9 },
-  { text: "line", start: 3.9, end: 4.08 },
-  { text: "keeps", start: 4.08, end: 4.34 },
-  { text: "moving", start: 4.34, end: 4.76 },
+  { text: "but", start: 0, end: 0.12 },
+  { text: "you", start: 0.12, end: 0.28 },
+  { text: "never", start: 0.28, end: 0.62 },
+  { text: "come", start: 0.62, end: 0.85 },
+  { text: "back", start: 0.85, end: 1.06 },
+  { text: "to", start: 1.08, end: 1.21 },
+  { text: "them", start: 1.21, end: 1.43 },
+  { text: "you", start: 1.44, end: 1.5 },
+  { text: "can", start: 1.5, end: 1.78 },
+  { text: "say", start: 1.78, end: 1.97 },
+  { text: "three", start: 1.97, end: 2.14 },
+  { text: "words", start: 2.14, end: 2.64 },
+  { text: "then", start: 2.86, end: 3.02 },
+  { text: "stop", start: 3.02, end: 3.48 },
+  { text: "and", start: 3.72, end: 3.84 },
+  { text: "the", start: 3.84, end: 3.96 },
+  { text: "line", start: 3.96, end: 4.24 },
+  { text: "keeps", start: 4.24, end: 4.44 },
+  { text: "moving", start: 4.44, end: 5 },
 ];
 
 export const SPOKEN_MEDIA: MediaClip = {

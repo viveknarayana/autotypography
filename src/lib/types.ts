@@ -2,6 +2,8 @@ export type Word = {
   text: string;
   start: number;
   end: number;
+  /** Recognizer confidence, 0-1. Missing for hand-made timings. */
+  conf?: number;
 };
 
 export type MediaClip = {
