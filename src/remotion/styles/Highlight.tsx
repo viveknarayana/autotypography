@@ -81,7 +81,7 @@ export const Highlight: React.FC<{ words: Word[] }> = ({ words }) => {
                         ? isPower(word)
                           ? accent
                           : "#ffffff"
-                        : "rgba(255,255,255,0.38)",
+                        : "rgba(255,255,255,0.55)",
                   textShadow: i === current ? undefined : readable(overMedia),
                 }}
               >
