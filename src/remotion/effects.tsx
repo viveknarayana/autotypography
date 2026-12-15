@@ -136,7 +136,7 @@ export const MaskUp: React.FC<{
   local: number;
   duration?: number;
   from?: number;
-}> = ({ children, local, duration = 0.5, from = 105 }) => {
+}> = ({ children, local, duration = 0.5, from = 140 }) => {
   const p = progress(local, duration, ease.outExpo);
   return (
     <span
@@ -144,10 +144,10 @@ export const MaskUp: React.FC<{
         display: "inline-block",
         overflow: "hidden",
         verticalAlign: "bottom",
-        paddingTop: "0.06em",
-        paddingBottom: "0.08em",
-        marginTop: "-0.06em",
-        marginBottom: "-0.08em",
+        // Room for ascenders, descenders and italic overhang, so the mask
+        // only hides the word while it rises, never a settled glyph.
+        padding: "0.16em 0.18em 0.3em",
+        margin: "-0.16em -0.18em -0.3em",
       }}
     >
       <span
