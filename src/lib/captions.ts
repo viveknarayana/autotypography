@@ -82,21 +82,44 @@ export function isImpactful(words: Word[], index: number): boolean {
   return duration >= nearby * 1.45 && duration >= 0.42;
 }
 
-// Works for any transcript. Filler never counts. Inside each on-screen line,
-// the content word held the longest is the power word. If the line is flat,
-// the last content word is the one that lands.
+// Works for any transcript. A power word has to earn it: the speaker holds it
+// longer than their usual pace, lands on it before a pause, or it is a long
+// or numeric word. Roughly one in seven words qualifies, never two in the same
+// on-screen line, and picks are spaced out so emphasis stays rare.
 export function powerWordKeys(words: Word[]): Set<string> {
   const keys = new Set<string>();
-  for (const line of groupCaptions(words)) {
-    const content = line.words
-      .map((word, index) => ({ word, index }))
-      .filter(({ word }) => spokenText(word.text).length > 0 && !isFiller(word.text));
-    if (content.length === 0) continue;
-    const picked = content.reduce((best, item) =>
-      durationOf(item.word) >= durationOf(best.word) ? item : best,
-    );
-    keys.add(`${picked.word.start}:${spokenText(picked.word.text)}`);
+  const content = words
+    .map((word, index) => ({ word, index }))
+    .filter(({ word }) => spokenText(word.text).length > 0 && !isFiller(word.text));
+  if (content.length === 0) return keys;
+  const sorted = content.map(({ word }) => durationOf(word)).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+
+  const scored = content.map(({ word, index }) => {
+    const before = index > 0 ? word.start - words[index - 1].end : 1;
+    const after = index + 1 < words.length ? words[index + 1].start - word.end : 1;
+    const token = spokenText(word.text);
+    let score = durationOf(word) / Math.max(0.05, median);
+    if (after >= 0.2) score += 0.6;
+    if (before >= 0.2) score += 0.15;
+    if (token.length >= 6) score += 0.25;
+    if (/\d/.test(token)) score += 0.4;
+    if (isImpactful(words, index)) score += 0.5;
+    return { word, score };
+  });
+
+  const lineOf = new Map<Word, number>();
+  groupCaptions(words).forEach((caption, line) => caption.words.forEach((word) => lineOf.set(word, line)));
+
+  const target = Math.max(1, Math.round(words.length / 7));
+  const picked: Word[] = [];
+  for (const { word, score } of [...scored].sort((a, b) => b.score - a.score)) {
+    if (picked.length >= target || score < 1.2) break;
+    const line = lineOf.get(word);
+    if (picked.some((other) => lineOf.get(other) === line || Math.abs(other.start - word.start) < 0.8)) continue;
+    picked.push(word);
   }
+  for (const word of picked) keys.add(`${word.start}:${spokenText(word.text)}`);
   return keys;
 }
 

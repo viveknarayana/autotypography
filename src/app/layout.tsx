@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Kinetic",
-  description: "Bare-bones Remotion preview",
+  description: "Kinetic typography timed to any clip",
 };
 
 export default function RootLayout({

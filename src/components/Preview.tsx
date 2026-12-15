@@ -1,44 +1,27 @@
 "use client";
 
-import { Player } from "@remotion/player";
-import { KineticVideo } from "@/remotion/KineticVideo";
-import {
-  DEMO_WORDS,
-  FPS,
-  HEIGHT,
-  PILE_WORDS,
-  SAMPLE_WORDS,
-  WIDTH,
-  durationFromWords,
-  toFrames,
-  type MediaClip,
-  type StyleId,
-  type Word,
-} from "@/lib/types";
+import { Player, type PlayerRef } from "@remotion/player";
+import { KineticVideo, type KineticVideoProps } from "@/remotion/KineticVideo";
+import { DEMO_WORDS, FPS, HEIGHT, WIDTH, durationFromWords, toFrames } from "@/lib/types";
 
 export default function Preview({
-  styleId,
-  words,
-  media,
+  props,
+  mediaDuration,
+  playerRef,
 }: {
-  styleId: StyleId;
-  words: Word[] | null;
-  media: MediaClip | null;
+  props: KineticVideoProps;
+  mediaDuration: number;
+  playerRef?: React.Ref<PlayerRef>;
 }) {
-  const spoken =
-    words ??
-    (styleId === "demo" ? DEMO_WORDS : styleId === "pile" ? PILE_WORDS : SAMPLE_WORDS);
-  const seconds = Math.max(durationFromWords(spoken), media?.duration ?? 0);
+  const words = props.styleId === "demo" ? DEMO_WORDS : props.words;
+  const media = props.styleId === "demo" ? {} : { mediaSrc: props.mediaSrc, mediaKind: props.mediaKind };
+  const seconds = Math.max(durationFromWords(words), props.styleId === "demo" ? 0 : mediaDuration);
   return (
     <Player
-      key={`${styleId}-${media?.src ?? "plain"}-${spoken.length}-${spoken[0]?.start ?? 0}`}
+      ref={playerRef}
+      key={`${props.mediaSrc ?? "plain"}-${props.styleId === "demo"}`}
       component={KineticVideo}
-      inputProps={{
-        words: spoken,
-        styleId,
-        mediaSrc: media?.src,
-        mediaKind: media?.kind,
-      }}
+      inputProps={{ ...props, ...media, words }}
       durationInFrames={toFrames(seconds)}
       fps={FPS}
       compositionWidth={WIDTH}
@@ -46,6 +29,8 @@ export default function Preview({
       style={{ width: "100%", height: "100%" }}
       controls
       loop
+      clickToPlay
+      spaceKeyToPlayOrPause
       acknowledgeRemotionLicense
     />
   );

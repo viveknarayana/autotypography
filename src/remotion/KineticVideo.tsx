@@ -2,695 +2,184 @@ import React from "react";
 import {
   AbsoluteFill,
   Audio,
-  interpolate,
+  getRemotionEnvironment,
+  OffthreadVideo,
+  staticFile,
   useCurrentFrame,
   useVideoConfig,
-  Video,
 } from "remotion";
-import {
-  emphasisOf,
-  groupCaptions,
-  isPowerWord,
-  phraseSpans,
-  powerWordKeys,
-  spokenText,
-  type Caption,
-} from "@/lib/captions";
-import { MIX_STYLES, type StyleId, type Word } from "@/lib/types";
+import { powerWordKeys, spokenText } from "@/lib/captions";
+import { mixAt, mixPlan } from "@/lib/mix";
+import type { Placement, StyleId, Word } from "@/lib/types";
+import "@/remotion/fonts";
+import { clamp, ease, mix, progress } from "@/remotion/motion";
+import { PowerContext, ThemeContext, type Theme } from "@/remotion/theme";
+import { Bounce } from "@/remotion/styles/Bounce";
+import { Cinematic } from "@/remotion/styles/Cinematic";
+import { Demo } from "@/remotion/styles/Demo";
+import { Editorial } from "@/remotion/styles/Editorial";
+import { Glitch } from "@/remotion/styles/Glitch";
+import { Highlight } from "@/remotion/styles/Highlight";
+import { Pile } from "@/remotion/styles/Pile";
+import { Punch } from "@/remotion/styles/Punch";
+import { Reveal } from "@/remotion/styles/Reveal";
+import { Slam } from "@/remotion/styles/Slam";
 
 export type KineticVideoProps = {
   words: Word[];
   styleId?: StyleId;
   mediaSrc?: string;
   mediaKind?: "video" | "audio";
+  /** Length of the media in seconds, used by calculateMetadata for renders. */
+  mediaDuration?: number;
+  accent?: string;
+  placement?: Placement;
+  /** Seconds the type runs ahead of the audio. */
+  lead?: number;
+  /** Push in on the footage when a power word lands. */
+  camera?: boolean;
 };
 
-const OverMedia = React.createContext(false);
+const STYLE_COMPONENTS: Record<Exclude<StyleId, "mix">, React.FC<{ words: Word[] }>> = {
+  pile: Pile,
+  hormozi: Punch,
+  karaoke: Highlight,
+  stack: Editorial,
+  slam: Slam,
+  reveal: Reveal,
+  cinematic: Cinematic,
+  glitch: Glitch,
+  bounce: Bounce,
+  demo: Demo,
+};
 
-function usePlate(color: string): string {
-  return React.useContext(OverMedia) ? "transparent" : color;
+// In Studio and CLI renders, "/clip.mp4" lives in public/ and needs staticFile.
+function resolveSrc(src: string): string {
+  if (/^(https?:|blob:|data:)/.test(src)) return src;
+  const env = getRemotionEnvironment();
+  if ((env.isRendering || env.isStudio) && !env.isPlayer) return staticFile(src.replace(/^\//, ""));
+  return src;
 }
 
-const FONT = '"Arial Black", Arial, Helvetica, sans-serif';
-const POWER = "#f5d90a";
+const GRAIN = `url("data:image/svg+xml;utf8,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>",
+)}")`;
 
-function activeIndex(words: Word[], time: number): number {
-  for (let i = 0; i < words.length; i++) {
-    if (time >= words[i].start && time < words[i].end) return i;
+/** How hard the camera is pushing in at `time`, from the latest power word. */
+function punchAt(starts: number[], time: number): number {
+  let latest = -1;
+  for (const start of starts) {
+    if (start <= time) latest = start;
+    else break;
   }
-  if (words.length === 0 || time < words[0].start) return -1;
-  let last = 0;
-  for (let i = 0; i < words.length; i++) {
-    if (words[i].start <= time) last = i;
-  }
-  return last;
+  if (latest < 0) return 0;
+  const t = time - latest;
+  return progress(t, 0.07, ease.outCubic) * Math.exp(-Math.max(0, t - 0.07) * 2.6);
 }
 
-function captionAt(captions: Caption[], time: number): Caption | null {
-  if (captions.length === 0 || time < captions[0].start) return null;
-  for (let i = captions.length - 1; i >= 0; i--) {
-    if (captions[i].start <= time) return captions[i];
-  }
-  return null;
-}
-
-// Slow wind-up, fast hit, smooth settle. Keyframes stay at 0.17s, 0.3s, and 0.6s
-// so 60fps is smoother without making the move last longer.
-function beatProgress(localFrame: number, fps: number): number {
-  const t = Math.max(0, localFrame);
-  const slowEnd = fps * (5 / 30);
-  const fastEnd = fps * (9 / 30);
-  const settleEnd = fps * (18 / 30);
-  if (t < slowEnd) {
-    return interpolate(t, [0, slowEnd], [0, 0.16], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  }
-  if (t < fastEnd) {
-    return interpolate(t, [slowEnd, fastEnd], [0.16, 1.16], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  }
-  return interpolate(t, [fastEnd, settleEnd], [1.16, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-}
-
-function beatScale(localFrame: number, fps: number): number {
-  const motion = beatProgress(localFrame, fps);
-  if (motion <= 1) return 0.62 + 0.38 * motion;
-  return 1 + (motion - 1) * 1.35;
-}
-
-const RISE_KEYS = [0, 0.2, 0.34, 0.48, 0.64];
-const RISE_Y = [1280, -180, 84, -28, 0];
-
-function riseY(seconds: number): number {
-  return interpolate(seconds, RISE_KEYS, RISE_Y, {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-}
-
-function verticalSmear(blur: number): string {
-  if (blur < 1) return "none";
-  const steps = 12;
-  const parts: string[] = [];
-  for (let i = 1; i <= steps; i++) {
-    const dist = (blur * 2.2 * i) / steps;
-    const alpha = (0.62 * (steps - i + 1)) / (steps + 2);
-    parts.push(`0 ${dist.toFixed(1)}px 0 rgba(255,255,255,${alpha.toFixed(3)})`);
-  }
-  return parts.join(", ");
-}
-
-const Stack: React.FC<{ words: Word[] }> = ({ words }) => {
+const Backdrop: React.FC<{
+  mediaSrc?: string;
+  mediaKind?: "video" | "audio";
+  accent: string;
+  punch: number;
+  placement: Placement;
+}> = ({ mediaSrc, mediaKind, accent, punch, placement }) => {
   const frame = useCurrentFrame();
-  const plate = usePlate("#f7f7f8");
-  const overStack = React.useContext(OverMedia);
-  const { fps } = useVideoConfig();
-  const time = frame / fps;
-  const caption = captionAt(groupCaptions(words), time);
-  const shown = caption?.words ?? [];
-  const power = powerWordKeys(words);
-  const spoken =
-    shown.find((word) => time >= word.start && time < word.end) ??
-    shown[shown.length - 1];
-
+  const { durationInFrames } = useVideoConfig();
+  const push = mix(1.0, 1.045, frame / Math.max(1, durationInFrames));
+  if (mediaSrc && mediaKind === "video") {
+    return (
+      <AbsoluteFill>
+        <AbsoluteFill style={{ transform: `scale(${push + punch * 0.06})` }}>
+          <OffthreadVideo
+            src={resolveSrc(mediaSrc)}
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </AbsoluteFill>
+        <AbsoluteFill
+          style={{
+            background:
+              placement === "lower"
+                ? "linear-gradient(180deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0.1) 45%, rgba(0,0,0,0.62) 100%)"
+                : "radial-gradient(120% 70% at 50% 50%, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.28) 60%, rgba(0,0,0,0.55) 100%)",
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+  const breathe = 0.08 + punch * 0.16;
+  const alpha = Math.round(clamp(breathe) * 255)
+    .toString(16)
+    .padStart(2, "0");
   return (
     <AbsoluteFill
       style={{
-        backgroundColor: plate,
-        fontFamily: FONT,
-        justifyContent: "center",
-        alignItems: "center",
-        overflow: "hidden",
-        padding: "0 72px",
+        background: `radial-gradient(70% 45% at 50% 48%, ${accent}${alpha} 0%, transparent 70%), radial-gradient(140% 90% at 50% 30%, #17171c 0%, #0a0a0c 55%, #050506 100%)`,
       }}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: caption?.solo ? 0 : 22,
-        }}
-      >
-        {shown.map((word, i) => {
-          const active = word === spoken;
-          const local = frame - Math.floor(word.start * fps);
-          const motion = beatProgress(Math.max(0, local), fps);
-          const weight = emphasisOf(word.text);
-          const scale = active ? beatScale(Math.max(0, local), fps) : 0.86;
-          const lift = active
-            ? interpolate(Math.min(motion, 1), [0, 1], [28, 0])
-            : 0;
-          return (
-            <div
-              key={`${word.text}-${i}`}
-              style={{
-                transform: `translateY(${lift}px) scale(${scale})`,
-                fontSize: (caption?.solo ? 168 : 92) * weight,
-                lineHeight: 0.95,
-                letterSpacing: "-0.04em",
-                color: isPowerWord(power, word)
-                  ? overStack
-                    ? POWER
-                    : "#3c35e0"
-                  : overStack
-                    ? "#ffffff"
-                    : active
-                      ? "#3c35e0"
-                      : "#1c1c22",
-                opacity: active ? 1 : 0.45,
-                whiteSpace: "nowrap",
-              }}
-            >
-              {word.text}
-            </div>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
+    />
   );
 };
-
-function popIn(localFrame: number, fps: number): number {
-  const t = Math.max(0, localFrame) / fps;
-  if (t >= 0.12) return 1;
-  return interpolate(t, [0, 0.045, 0.12], [1, 1.04, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-}
-
-const Hormozi: React.FC<{ words: Word[] }> = ({ words }) => {
-  const frame = useCurrentFrame();
-  const plate = usePlate("#0e0e10");
-  const { fps } = useVideoConfig();
-  const time = frame / fps;
-  const phrase = captionAt(groupCaptions(words), time);
-  const line = phrase?.words ?? [];
-  const power = powerWordKeys(words);
-
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: plate,
-        fontFamily: FONT,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: "0 80px",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          alignItems: "center",
-          gap: "22px 28px",
-          textAlign: "center",
-        }}
-      >
-        {line.map((word) => {
-          const shown = time >= word.start;
-          const local = frame - Math.floor(word.start * fps);
-          return (
-            <div
-              key={`${word.text}-${word.start}`}
-              style={{
-                transform: `scale(${shown ? popIn(local, fps) : 1})`,
-                fontSize: phrase?.solo ? 168 : 104,
-                lineHeight: 1,
-                letterSpacing: "-0.03em",
-                textTransform: "uppercase",
-                color: isPowerWord(power, word) ? POWER : "#ffffff",
-                opacity: shown ? 1 : 0,
-                WebkitTextStroke: "8px #0a0a0a",
-                paintOrder: "stroke fill",
-              }}
-            >
-              {word.text}
-            </div>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-const Karaoke: React.FC<{ words: Word[] }> = ({ words }) => {
-  const frame = useCurrentFrame();
-  const plate = usePlate("#0e0e10");
-  const { fps } = useVideoConfig();
-  const time = frame / fps;
-  const phrase = captionAt(groupCaptions(words), time);
-  const power = powerWordKeys(words);
-
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: plate,
-        fontFamily: FONT,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: "0 90px",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "center",
-          gap: "18px 28px",
-          textAlign: "center",
-        }}
-      >
-        {phrase?.words.map((word) => {
-          const spoken = time >= word.start && time < word.end;
-          const past = time >= word.end;
-          const span = Math.max(0.12, word.end - word.start);
-          const wipe = spoken ? Math.min(1, (time - word.start) / span) : past ? 1 : 0;
-          const color =
-            spoken || past
-              ? isPowerWord(power, word)
-                ? POWER
-                : "#ffffff"
-              : "rgba(255,255,255,0.4)";
-          return (
-            <span
-              key={`${word.text}-${word.start}`}
-              style={{
-                position: "relative",
-                display: "inline-block",
-                fontSize: phrase?.solo ? 148 : 96,
-                lineHeight: 1.05,
-                letterSpacing: "-0.03em",
-                color,
-              }}
-            >
-              {wipe > 0 ? (
-                <span
-                  style={{
-                    position: "absolute",
-                    left: 0,
-                    right: 0,
-                    bottom: "8%",
-                    height: "14%",
-                    background: "#f5d90a",
-                    borderRadius: 4,
-                    transform: `scaleX(${wipe})`,
-                    transformOrigin: "left center",
-                  }}
-                />
-              ) : null}
-              <span style={{ position: "relative" }}>{word.text}</span>
-            </span>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-const Slam: React.FC<{ words: Word[] }> = ({ words }) => {
-  const frame = useCurrentFrame();
-  const plate = usePlate("#0e0e10");
-  const { fps } = useVideoConfig();
-  const index = activeIndex(words, frame / fps);
-  const word = index >= 0 ? words[index] : words[0];
-  const power = powerWordKeys(words);
-  if (!word) return <AbsoluteFill style={{ backgroundColor: plate }} />;
-  const local = Math.max(0, frame - Math.floor(word.start * fps));
-  const arrive = interpolate(local, [0, fps * 0.28], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: (t) => 1 - (1 - t) ** 3,
-  });
-  const rise = interpolate(arrive, [0, 1], [48, 0]);
-
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: plate,
-        fontFamily: FONT,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: "0 70px",
-      }}
-    >
-      <div
-        style={{
-          transform: `translateY(${rise}px)`,
-          fontSize: 156,
-          lineHeight: 0.9,
-          letterSpacing: "-0.05em",
-          color: isPowerWord(power, word) ? POWER : "#ffffff",
-          textAlign: "center",
-        }}
-      >
-        {word.text}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-type Move =
-  | "pop"
-  | "rise"
-  | "slide"
-  | "drop"
-  | "spin"
-  | "blur"
-  | "wipe"
-  | "stretch"
-  | "wave"
-  | "slam";
-
-function moveFor(text: string): Move {
-  const name = text.toLowerCase();
-  if (
-    name === "pop" ||
-    name === "rise" ||
-    name === "slide" ||
-    name === "drop" ||
-    name === "spin" ||
-    name === "blur" ||
-    name === "wipe" ||
-    name === "stretch" ||
-    name === "wave" ||
-    name === "slam"
-  ) {
-    return name;
-  }
-  return "pop";
-}
-
-function moveStyle(move: Move, local: number, fps: number): React.CSSProperties {
-  const motion = beatProgress(local, fps);
-  const settled = Math.min(Math.max(motion, 0), 1);
-  const scale = beatScale(local, fps);
-
-  if (move === "pop") {
-    return { transform: `scale(${scale})`, opacity: settled };
-  }
-  if (move === "rise") {
-    const seconds = Math.max(0, local) / fps;
-    const y = riseY(seconds);
-    const ahead = riseY(seconds + 1 / fps);
-    const pxPerSecond = Math.abs(ahead - y) * fps;
-    const blur = seconds >= 0.64 ? 0 : Math.min(72, pxPerSecond / 55);
-    const stretch = 1 + blur / 70;
-    return {
-      transform: `translateY(${y}px) scaleY(${stretch})`,
-      textShadow: verticalSmear(blur),
-      filter: blur > 1 ? `blur(${Math.min(10, blur * 0.16)}px)` : "none",
-      opacity: 1,
-    };
-  }
-  if (move === "slide") {
-    const x = interpolate(settled, [0, 1], [-160, 0]);
-    return { transform: `translateX(${x}px)`, opacity: settled };
-  }
-  if (move === "drop") {
-    const y = interpolate(motion, [0, 1, 1.16], [-120, 0, -10], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-    return { transform: `translateY(${y}px)`, opacity: settled };
-  }
-  if (move === "spin") {
-    const turn = interpolate(settled, [0, 1], [-16, 0]);
-    return { transform: `rotate(${turn}deg) scale(${0.8 + 0.2 * settled})` };
-  }
-  if (move === "blur") {
-    const blur = interpolate(settled, [0, 1], [18, 0]);
-    return { filter: `blur(${blur}px)`, opacity: 0.35 + 0.65 * settled };
-  }
-  if (move === "wipe") {
-    const reveal = interpolate(settled, [0, 1], [100, 0]);
-    return { clipPath: `inset(0 ${reveal}% 0 0)` };
-  }
-  if (move === "stretch") {
-    const x = interpolate(motion, [0, 0.7, 1, 1.16], [1.7, 1.15, 1, 1.08], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-    const y = interpolate(motion, [0, 0.7, 1], [0.65, 0.9, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-    return { transform: `scale(${x}, ${y})` };
-  }
-  if (move === "slam") {
-    const slam = interpolate(motion, [0, 0.35, 1, 1.16], [1.7, 1.05, 1, 1.06], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-    return { transform: `scale(${slam})`, opacity: Math.min(1, settled * 2) };
-  }
-  return { opacity: settled };
-}
-
-const WaveWord: React.FC<{ text: string; local: number; fps: number }> = ({
-  text,
-  local,
-  fps,
-}) => {
-  const stagger = (fps / 30) * 2;
-  return (
-    <span>
-      {text.split("").map((letter, i) => {
-        const motion = beatProgress(local - i * stagger, fps);
-        const settled = Math.min(Math.max(motion, 0), 1);
-        const y = interpolate(settled, [0, 1], [36, 0]);
-        return (
-          <span
-            key={`${letter}-${i}`}
-            style={{
-              display: "inline-block",
-              transform: `translateY(${y}px)`,
-              opacity: settled,
-            }}
-          >
-            {letter}
-          </span>
-        );
-      })}
-    </span>
-  );
-};
-
-const Demo: React.FC<{ words: Word[] }> = ({ words }) => {
-  const frame = useCurrentFrame();
-  const plate = usePlate("#0e0e10");
-  const { fps } = useVideoConfig();
-  const index = activeIndex(words, frame / fps);
-  const safeIndex = index < 0 ? 0 : index;
-  const word = words[safeIndex];
-  if (!word) return <AbsoluteFill style={{ backgroundColor: plate }} />;
-  const local = index < 0 ? Math.round(fps) : frame - Math.floor(word.start * fps);
-  const move = moveFor(word.text);
-
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: plate,
-        color: "#ffffff",
-        fontFamily: FONT,
-        justifyContent: "center",
-        alignItems: "center",
-        overflow: "hidden",
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          top: 120,
-          left: 0,
-          right: 0,
-          textAlign: "center",
-          fontSize: 28,
-          letterSpacing: "0.28em",
-          textTransform: "uppercase",
-          color: "rgba(255,255,255,0.4)",
-          fontFamily: "Arial, Helvetica, sans-serif",
-          fontWeight: 700,
-        }}
-      >
-        {String(safeIndex + 1).padStart(2, "0")} / {String(words.length).padStart(2, "0")}
-      </div>
-      <div
-        style={{
-          fontSize: move === "slam" ? 210 : 168,
-          lineHeight: 0.9,
-          letterSpacing: "-0.05em",
-          textTransform: "uppercase",
-          color: move === "slam" || move === "pop" ? "#f5d90a" : "#ffffff",
-          ...(move === "wave" ? {} : moveStyle(move, local, fps)),
-        }}
-      >
-        {move === "wave" ? (
-          <WaveWord text={word.text} local={local} fps={fps} />
-        ) : (
-          word.text
-        )}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-const GLUE = new Set(["a", "an", "and", "as", "at", "but", "for", "in", "of", "on", "or", "the", "to"]);
-const PILE_NUDGE = [0, 16, -14, 18, -12, 8];
-
-function pileLines(words: Word[]): Word[][] {
-  const lines: Word[][] = [];
-  for (let i = 0; i < words.length; i++) {
-    const word = words[i];
-    const next = words[i + 1];
-    const token = spokenText(word.text);
-    if (next && token.length <= 2 && GLUE.has(token)) {
-      lines.push([word, next]);
-      i += 1;
-      continue;
-    }
-    lines.push([word]);
-  }
-  return lines;
-}
-
-function pileWindow(words: Word[], time: number): Word[] {
-  const visible = words.filter((word) => word.start <= time + 0.04);
-  const kept: Word[] = [];
-  for (let i = visible.length - 1; i >= 0; i--) {
-    const newer = visible[i + 1];
-    if (newer && newer.start - visible[i].end > 0.55) break;
-    kept.unshift(visible[i]);
-    if (kept.length >= 7) break;
-  }
-  return kept;
-}
-
-const Pile: React.FC<{ words: Word[] }> = ({ words }) => {
-  const frame = useCurrentFrame();
-  const plate = usePlate("#000000");
-  const overMedia = React.useContext(OverMedia);
-  const { fps } = useVideoConfig();
-  const time = frame / fps;
-  const shown = pileWindow(words, time);
-  const lines = pileLines(shown);
-  const power = powerWordKeys(words);
-
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: plate,
-        fontFamily: FONT,
-        justifyContent: "center",
-        alignItems: "center",
-        overflow: "hidden",
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-        {lines.map((line, index) => {
-          const lead = line[line.length - 1];
-          const local = frame - Math.floor(lead.start * fps);
-          const arrive = interpolate(Math.max(0, local), [0, fps * 0.16], [36, 0], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          });
-          const nudge = PILE_NUDGE[index % PILE_NUDGE.length];
-          return (
-            <div
-              key={`${lead.text}-${lead.start}`}
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                justifyContent: "center",
-                gap: 22,
-                marginTop: index === 0 ? 0 : 18,
-                transform: `translate(${nudge}px, ${arrive}px)`,
-              }}
-            >
-              {line.map((word) => {
-                const glue = GLUE.has(spokenText(word.text));
-                const active = time >= word.start && time < word.end;
-                const size = glue ? 68 : spokenText(word.text).length <= 4 ? 108 : 96;
-                return (
-                  <span
-                    key={`${word.text}-${word.start}`}
-                    style={{
-                      fontSize: size * (active ? 1.05 : 1),
-                      lineHeight: 1,
-                      letterSpacing: "-0.03em",
-                      color: isPowerWord(power, word) ? POWER : "#ffffff",
-                      opacity: active ? 1 : glue ? 0.55 : 0.9,
-                      textShadow: overMedia ? "0 2px 0 #000, 0 8px 24px rgba(0,0,0,0.8)" : undefined,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {word.text}
-                  </span>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-    </AbsoluteFill>
-  );
-};
-
-function styledWords(styleId: StyleId, words: Word[], time: number): { styleId: StyleId; words: Word[] } {
-  if (styleId !== "mix") return { styleId, words };
-  const spans = phraseSpans(words);
-  if (spans.length === 0) return { styleId: "pile", words };
-  let index = 0;
-  for (let i = 0; i < spans.length; i++) {
-    if (time >= spans[i].start) index = i;
-  }
-  return {
-    styleId: MIX_STYLES[index % MIX_STYLES.length],
-    words: spans[index].words,
-  };
-}
-
-function StyleFrame({ styleId, words }: { styleId: StyleId; words: Word[] }) {
-  if (styleId === "demo") return <Demo words={words} />;
-  if (styleId === "pile") return <Pile words={words} />;
-  if (styleId === "hormozi") return <Hormozi words={words} />;
-  if (styleId === "karaoke") return <Karaoke words={words} />;
-  if (styleId === "slam") return <Slam words={words} />;
-  return <Stack words={words} />;
-}
 
 export const KineticVideo: React.FC<KineticVideoProps> = ({
   words,
-  styleId = "stack",
+  styleId = "mix",
   mediaSrc,
   mediaKind,
+  accent = "#FFD60A",
+  placement = "center",
+  lead = 0.03,
+  camera = true,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const time = frame / fps + lead;
   const overMedia = Boolean(mediaSrc && mediaKind === "video");
-  const shown = styledWords(styleId, words, frame / fps);
+
+  const power = React.useMemo(() => powerWordKeys(words), [words]);
+  const powerStarts = React.useMemo(
+    () =>
+      words
+        .filter((word) => power.has(`${word.start}:${spokenText(word.text)}`))
+        .map((word) => word.start),
+    [words, power],
+  );
+  const plan = React.useMemo(() => (styleId === "mix" ? mixPlan(words) : []), [styleId, words]);
+  const theme = React.useMemo<Theme>(
+    () => ({ accent, overMedia, placement, lead }),
+    [accent, overMedia, placement, lead],
+  );
+
+  let active: { styleId: Exclude<StyleId, "mix">; words: Word[] } = {
+    styleId: styleId === "mix" ? "pile" : styleId,
+    words,
+  };
+  if (styleId === "mix") {
+    const phrase = mixAt(plan, time);
+    if (phrase) active = { styleId: phrase.styleId as Exclude<StyleId, "mix">, words: phrase.words };
+  }
+  const Style = STYLE_COMPONENTS[active.styleId];
+  const punch = camera && styleId !== "demo" ? punchAt(powerStarts, time) : 0;
 
   return (
-    <OverMedia.Provider value={overMedia}>
-      <AbsoluteFill style={{ backgroundColor: "#000" }}>
-        {mediaSrc && mediaKind === "video" ? (
-          <AbsoluteFill>
-            <Video src={mediaSrc} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            <AbsoluteFill style={{ backgroundColor: "rgba(0,0,0,0.4)" }} />
+    <ThemeContext.Provider value={theme}>
+      <PowerContext.Provider value={power}>
+        <AbsoluteFill style={{ backgroundColor: "#050506", overflow: "hidden" }}>
+          <Backdrop mediaSrc={mediaSrc} mediaKind={mediaKind} accent={accent} punch={punch} placement={placement} />
+          {mediaSrc && mediaKind === "audio" ? <Audio src={resolveSrc(mediaSrc)} /> : null}
+          <AbsoluteFill style={{ transform: `scale(${1 + punch * 0.025})` }}>
+            <Style words={active.words} />
           </AbsoluteFill>
-        ) : null}
-        {mediaSrc && mediaKind === "audio" ? <Audio src={mediaSrc} /> : null}
-        <StyleFrame styleId={shown.styleId} words={shown.words} />
-      </AbsoluteFill>
-    </OverMedia.Provider>
+          <AbsoluteFill
+            style={{
+              backgroundImage: GRAIN,
+              backgroundPosition: `${(frame * 53) % 240}px ${(frame * 97) % 240}px`,
+              opacity: overMedia ? 0.05 : 0.08,
+              mixBlendMode: "overlay",
+              pointerEvents: "none",
+            }}
+          />
+        </AbsoluteFill>
+      </PowerContext.Provider>
+    </ThemeContext.Provider>
   );
 };

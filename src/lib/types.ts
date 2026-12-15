@@ -12,35 +12,64 @@ export type MediaClip = {
   duration: number;
 };
 
-export type StyleId = "mix" | "demo" | "stack" | "pile" | "hormozi" | "karaoke" | "slam";
+export type StyleId =
+  | "mix"
+  | "pile"
+  | "hormozi"
+  | "karaoke"
+  | "stack"
+  | "slam"
+  | "reveal"
+  | "cinematic"
+  | "glitch"
+  | "bounce"
+  | "demo";
 
-export const STYLES: { id: StyleId; label: string }[] = [
-  { id: "mix", label: "Mix" },
-  { id: "demo", label: "Demo" },
-  { id: "stack", label: "Stack" },
-  { id: "pile", label: "Pile" },
-  { id: "hormozi", label: "Hormozi" },
-  { id: "karaoke", label: "Karaoke" },
-  { id: "slam", label: "Slam" },
+export const STYLES: { id: StyleId; label: string; hint: string }[] = [
+  { id: "mix", label: "Mix", hint: "Picks a look for every phrase" },
+  { id: "pile", label: "Pile", hint: "Lines stack up as they're said" },
+  { id: "hormozi", label: "Punch", hint: "Bold outlined pop-on captions" },
+  { id: "karaoke", label: "Highlight", hint: "A box glides from word to word" },
+  { id: "stack", label: "Editorial", hint: "Masked reveals, serif accent" },
+  { id: "slam", label: "Slam", hint: "One word at a time, with impact" },
+  { id: "reveal", label: "Reveal", hint: "Color bar wipes each word on" },
+  { id: "cinematic", label: "Cinematic", hint: "Tracked type that breathes in" },
+  { id: "glitch", label: "Glitch", hint: "Decoding letters, RGB split" },
+  { id: "bounce", label: "Bounce", hint: "Letters drop in on springs" },
+  { id: "demo", label: "Demo", hint: "Reel of every named move" },
 ];
 
-export const MIX_STYLES: StyleId[] = ["pile", "slam", "hormozi", "karaoke", "stack"];
+export type Placement = "center" | "lower";
+
+export const ACCENTS: { name: string; value: string }[] = [
+  { name: "Yellow", value: "#FFD60A" },
+  { name: "Lime", value: "#C6FF3D" },
+  { name: "Coral", value: "#FF5A36" },
+  { name: "Cyan", value: "#4DE1FF" },
+  { name: "Violet", value: "#B49CFF" },
+];
 
 export const FPS = 60;
 export const WIDTH = 1080;
 export const HEIGHT = 1920;
 
 export const DEMO_WORDS: Word[] = [
-  { text: "pop", start: 0, end: 0.75 },
-  { text: "rise", start: 0.75, end: 1.5 },
-  { text: "slide", start: 1.5, end: 2.25 },
-  { text: "drop", start: 2.25, end: 3 },
-  { text: "spin", start: 3, end: 3.75 },
-  { text: "blur", start: 3.75, end: 4.5 },
-  { text: "wipe", start: 4.5, end: 5.25 },
-  { text: "stretch", start: 5.25, end: 6 },
-  { text: "wave", start: 6, end: 6.85 },
-  { text: "slam", start: 6.85, end: 7.8 },
+  { text: "pop", start: 0, end: 0.8 },
+  { text: "rise", start: 0.8, end: 1.75 },
+  { text: "slide", start: 1.75, end: 2.55 },
+  { text: "drop", start: 2.55, end: 3.35 },
+  { text: "spin", start: 3.35, end: 4.15 },
+  { text: "blur", start: 4.15, end: 4.95 },
+  { text: "wipe", start: 4.95, end: 5.75 },
+  { text: "stretch", start: 5.75, end: 6.55 },
+  { text: "wave", start: 6.55, end: 7.35 },
+  { text: "slam", start: 7.35, end: 8.3 },
+  { text: "decode", start: 8.3, end: 9.25 },
+  { text: "split", start: 9.25, end: 10.05 },
+  { text: "bounce", start: 10.05, end: 11.0 },
+  { text: "mask", start: 11.0, end: 11.8 },
+  { text: "track", start: 11.8, end: 12.6 },
+  { text: "flip", start: 12.6, end: 13.4 },
 ];
 
 // Timed like speech. "stop" is held longer than the words around it, so it
